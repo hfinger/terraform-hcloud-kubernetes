@@ -23,6 +23,19 @@ locals {
     ) : null
   }
 
+  # CPU power settings as udev rules: they match every CPU of a server, whatever its thread count
+  # and cpufreq driver, and Talos applies them to a running node without a reboot.
+  bare_metal_cpu_udev_rules = {
+    for np in local.bare_metal_nodepools : np.name => concat(
+      np.cpu_governor != null ? [
+        "ACTION==\"add\", SUBSYSTEM==\"cpu\", KERNEL==\"cpu[0-9]*\", ATTR{cpufreq/scaling_governor}=\"${np.cpu_governor}\""
+      ] : [],
+      np.cpu_idle_max_latency_us != null ? [
+        "ACTION==\"add\", SUBSYSTEM==\"cpu\", KERNEL==\"cpu[0-9]*\", ATTR{power/pm_qos_resume_latency_us}=\"${np.cpu_idle_max_latency_us}\""
+      ] : []
+    )
+  }
+
   bare_metal_talos_config_patches = {
     for server_name, server in local.bare_metal_servers : server_name => concat(
       [{
@@ -147,7 +160,12 @@ locals {
         kind       = "HostnameConfig"
         hostname   = server.name
         auto       = "off"
-      }]
+      }],
+      length(local.bare_metal_cpu_udev_rules[server.nodepool]) > 0 ? [{
+        apiVersion = "v1alpha1"
+        kind       = "UdevRulesConfig"
+        rules      = local.bare_metal_cpu_udev_rules[server.nodepool]
+      }] : []
     )
   }
 }

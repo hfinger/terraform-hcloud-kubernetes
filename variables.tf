@@ -526,9 +526,30 @@ variable "bare_metal_nodepools" {
     # Talos configuration documents (YAML strings) for this pool only, applied after
     # bare_metal_config_patches, e.g. VolumeConfig or UserVolumeConfig for database nodes.
     config_patches = optional(list(string), [])
+    # CPU frequency governor of every CPU of the pool's servers, e.g. "performance". null: kernel default.
+    cpu_governor = optional(string)
+    # Highest wake-up latency in microseconds an idle state may have to be used (PM QoS resume
+    # latency of every CPU); deeper idle states stay unused. null: no limit.
+    cpu_idle_max_latency_us = optional(number)
   }))
   default     = []
   description = "Defines configuration settings for Hetzner bare metal Worker node pools."
+
+  validation {
+    condition = alltrue([
+      for np in var.bare_metal_nodepools : np.cpu_governor == null || can(regex("^[a-z][a-z0-9_]*$", np.cpu_governor))
+    ])
+    error_message = "cpu_governor must be the name of a cpufreq governor, for example \"performance\", \"powersave\" or \"schedutil\"."
+  }
+
+  validation {
+    condition = alltrue([
+      for np in var.bare_metal_nodepools : np.cpu_idle_max_latency_us == null || try(
+        np.cpu_idle_max_latency_us >= 1 && np.cpu_idle_max_latency_us == floor(np.cpu_idle_max_latency_us), false
+      )
+    ])
+    error_message = "cpu_idle_max_latency_us must be a whole number of microseconds of at least 1."
+  }
 
   validation {
     condition     = length(var.bare_metal_nodepools) == length(distinct([for np in var.bare_metal_nodepools : np.name]))

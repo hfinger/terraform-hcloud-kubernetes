@@ -318,6 +318,25 @@ bare_metal_nodepools = [
 
 Volume settings such as the size of `EPHEMERAL` only take effect when Talos provisions the volume, so set them before the server is installed.
 
+#### CPU power settings
+
+Dedicated servers start with the kernel's power saving defaults: a frequency governor that scales with load and deep idle states that take long to wake up from. For latency-sensitive workloads such as databases, a pool can keep its CPUs out of power saving:
+
+```hcl
+bare_metal_nodepools = [
+  {
+    name                    = "pg"
+    servers                 = [{ number = 3333333, private_ipv4 = "10.0.88.30" }]
+    cpu_governor            = "performance" # cpufreq governor of every CPU
+    cpu_idle_max_latency_us = 10            # only idle states that wake up within 10 µs
+  }
+]
+```
+
+Both settings are optional and independent; unset, the machine configuration stays as it is. The module turns them into udev rules ([`UdevRulesConfig`](https://docs.siderolabs.com/talos/v1.14/reference/configuration/runtime/udevrulesconfig)) that match every CPU of the server, so they do not depend on the thread count, the cpufreq driver or the numbering of the idle states. `cpu_idle_max_latency_us` sets the PM QoS resume latency of each CPU (`power/pm_qos_resume_latency_us`), which makes the kernel skip idle states with a higher exit latency.
+
+Talos applies the rules to a running node without a reboot. Removing a setting removes its rule, but the values already written stay until the node reboots. The servers draw more power while the settings are active.
+
 #### Robot Firewall
 
 By default the module manages the [Robot firewall](https://docs.hetzner.com/robot/dedicated-server/firewall/) of every bare metal server. Some servers have none, for example those with a 10G uplink, where the Robot API answers `404 FIREWALL_NOT_AVAILABLE` and the apply fails. Opt out per server with `robot_firewall_enabled = false`:

@@ -85,8 +85,10 @@ locals {
         np.labels,
         { nodepool = np.name }
       ),
-      annotations    = np.annotations,
-      config_patches = np.config_patches,
+      annotations             = np.annotations,
+      config_patches          = np.config_patches,
+      cpu_governor            = np.cpu_governor,
+      cpu_idle_max_latency_us = np.cpu_idle_max_latency_us,
       taints = [for taint in np.taints : regex(
         "^(?P<key>[^=:]+)=?(?P<value>[^=:]*?):(?P<effect>.+)$",
         taint
